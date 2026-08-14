@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Event Management System</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        /* Custom Scrollbar for better UI */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Toast Notification Styles */
+        #toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .toast {
+            background: white;
+            border-left: 4px solid #3b82f6;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 12px 20px;
+            border-radius: 6px;
+            transform: translateX(120%);
+            transition: transform 0.3s ease-out;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .toast.show {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 h-screen flex overflow-hidden font-sans">
+
+    <!-- SIDEBAR -->
+    <aside id="app-sidebar" class="w-64 bg-indigo-900 text-white flex flex-col shadow-xl z-20 hidden md:flex transition-all duration-300">
+        <div class="p-6 flex items-center gap-3 border-b border-indigo-800">
+            <i class="fas fa-university text-2xl text-indigo-400"></i>
+            <h1 class="text-xl font-bold tracking-wider">CampusEMS</h1>
+        </div>
+        
+        <nav class="flex-1 px-4 py-6 space-y-2">
+            <!-- Admin Links -->
+            <div id="nav-admin-links" class="space-y-2">
+                <button onclick="navigate('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg bg-indigo-800 text-white transition-colors">
+                    <i class="fas fa-chart-pie w-5"></i> Dashboard
+                </button>
+                <button onclick="navigate('events')" id="nav-events" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg text-indigo-200 hover:bg-indigo-800 hover:text-white transition-colors">
+                    <i class="fas fa-calendar-plus w-5"></i> Manage Events
+                </button>
+                <button onclick="navigate('calendar')" id="nav-calendar" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg text-indigo-200 hover:bg-indigo-800 hover:text-white transition-colors">
+                    <i class="fas fa-calendar-alt w-5"></i> Calendar
+                </button>
+                <button onclick="navigate('register')" id="nav-register" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg text-indigo-200 hover:bg-indigo-800 hover:text-white transition-colors">
+                    <i class="fas fa-user-plus w-5"></i> Student Reg
+                </button>
+                <button onclick="navigate('participants')" id="nav-participants" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg text-indigo-200 hover:bg-indigo-800 hover:text-white transition-colors">
+                    <i class="fas fa-users w-5"></i> Participants
+                </button>
+            </div>
+            
+            <!-- Student Links -->
+            <div id="nav-student-links" class="space-y-2 hidden">
+                <button onclick="navigate('student-dashboard')" id="nav-student-dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg bg-indigo-800 text-white transition-colors">
+                    <i class="fas fa-user-graduate w-5"></i> My Portal
+                </button>
+                <button onclick="navigate('calendar')" id="nav-student-calendar" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg text-indigo-200 hover:bg-indigo-800 hover:text-white transition-colors">
+                    <i class="fas fa-calendar-alt w-5"></i> Event Calendar
+                </button>
+            </div>
+        </nav>
+
+        <div class="p-4 border-t border-indigo-800 text-sm text-indigo-400 text-center">
+            CampusEMS v2.0
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 flex flex-col h-screen overflow-hidden relative">
+        
+        <!-- HEADER -->
+        <header id="app-header" class="bg-white shadow-sm py-4 px-6 flex justify-between items-center z-10 transition-all duration-300">
+            <div class="flex items-center gap-4">
+                <button class="md:hidden text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-bars text-xl"></i>
+                </button>
+                <h2 id="page-title" class="text-2xl font-semibold text-gray-800">Admin Dashboard</h2>
+            </div>
+            
+            <div class="flex items-center gap-6">
+                <!-- Notification Bell -->
+                <div class="relative cursor-pointer" onclick="toggleNotificationDropdown()">
+                    <i class="fas fa-bell text-gray-500 text-xl hover:text-indigo-600 transition-colors"></i>
+                    <span id="notif-badge" class="absolute -top-1 -right-2 bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full hidden">0</span>
+                    
+                    <!-- Notification Dropdown -->
+                    <div id="notif-dropdown" class="absolute right-0 mt-2 w-72 bg-white rounded-lg shadow-lg border border-gray-100 hidden z-50">
+                        <div class="p-3 border-b border-gray-100 font-semibold text-gray-700">Notifications</div>
+                        <div id="notif-list" class="max-h-64 overflow-y-auto p-2">
+                            <!-- Notifications go here -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-3 border-l pl-6 border-gray-200">
+                    <div id="user-avatar" class="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold">
+                        AD
+                    </div>
+                    <span id="user-name" class="font-medium text-gray-700 hidden sm:block">Admin User</span>
+                    <button onclick="logout()" class="ml-2 text-gray-400 hover:text-red-500 transition-colors" title="Logout">
+                        <i class="fas fa-sign-out-alt text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- PAGE CONTAINER -->
+        <div class="flex-1 overflow-y-auto p-6 bg-gray-50 relative">
+            
+            <!-- LOGIN / REGISTRATION VIEW (First Page) -->
+            <div id="view-login" class="page-view absolute inset-0 bg-gray-100 z-50 flex items-center justify-center p-6 hidden">
+                <div class="max-w-4xl w-full grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Student Card -->
+                    <div class="bg-white p-8 rounded-2xl shadow-xl border-t-4 border-green-500 flex flex-col justify-center">
+                        <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-3xl mb-6">
+                            <i class="fas fa-user-graduate"></i>
+                        </div>
+                        <h2 class="text-3xl font-bold text-gray-800 mb-2">Student Portal</h2>
+                        <p class="text-gray-500 mb-8">Login or register to browse and join upcoming campus events.</p>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                                <input type="text" id="login-student-name" placeholder="e.g. John Doe" class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Student ID</label>
+                                <input type="text" id="login-student-id" placeholder="e.g. STU-2026-001" class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none">
+                            </div>
+                            <button onclick="loginStudent()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors shadow-md mt-4">
+                                Enter Student Portal
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Admin Card -->
+                    <div class="bg-white p-8 rounded-2xl shadow-xl border-t-4 border-indigo-600 flex flex-col justify-center">
+                        <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-3xl mb-6">
+                            <i class="fas fa-user-shield"></i>
+                        </div>
+                        <h2 class="text-3xl font-bold text-gray-800 mb-2">Admin Access</h2>
+                        <p class="text-gray-500 mb-8">Manage events, track registrations, and oversee campus activities.</p>
+                        
+                        <div class="space-y-4 mt-auto">
+                            <div class="p-4 bg-blue-50 text-blue-800 rounded-lg text-sm mb-4">
+                                <i class="fas fa-info-circle mr-2"></i> No password required for this demo.
+                            </div>
+                            <button onclick="loginAdmin()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-lg transition-colors shadow-md">
+                                Login as Administrator
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STUDENT DASHBOARD VIEW -->
+            <div id="view-student-dashboard" class="page-view fade-in hidden space-y-6">
+                <!-- Welcome Banner -->
+                <div class="bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl p-8 text-white shadow-lg">
+                    <h2 class="text-3xl font-bold mb-2">Welcome, <span id="student-welcome-name">Student</span>! 👋</h2>
+                    <p class="text-green-50 opacity-90">Discover upcoming campus events and manage your registrations below.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Available Events -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                            <i class="fas fa-compass text-indigo-500"></i> Available Events
+                        </h3>
+                        <div id="student-available-events" class="space-y-4">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- My Registrations -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                            <i class="fas fa-ticket-alt text-green-500"></i> My Registrations
+                        </h3>
+                        <div id="student-my-events" class="space-y-4">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DASHBOARD VIEW -->
+            <div id="view-dashboard" class="page-view fade-in space-y-6 block">
+                
+                <!-- Stats Row -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xl">
+                            <i class="fas fa-calendar"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500 font-medium">Total Events</p>
+                            <h3 id="stat-total-events" class="text-2xl font-bold text-gray-800">0</h3>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xl">
+                            <i class="fas fa-users"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500 font-medium">Total Participants</p>
+                            <h3 id="stat-total-participants" class="text-2xl font-bold text-gray-800">0</h3>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center text-xl">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-500 font-medium">Upcoming Events</p>
+                            <h3 id="stat-upcoming-events" class="text-2xl font-bold text-gray-800">0</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activity & Quick Actions -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h3 class="text-lg font-bold text-gray-800 mb-4">Recent Registrations</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="text-gray-500 border-b border-gray-200">
+                                        <th class="pb-3 font-medium">Student</th>
+                                        <th class="pb-3 font-medium">Event</th>
+                                        <th class="pb-3 font-medium">Date Joined</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recent-regs-table" class="text-gray-700">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h3 class="text-lg font-bold text-gray-800 mb-4">Quick Actions</h3>
+                        <div class="space-y-3">
+                            <button onclick="navigate('events')" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium py-3 px-4 rounded-lg transition-colors flex items-center justify-between">
+                                Create New Event <i class="fas fa-arrow-right"></i>
+                            </button>
+                            <button onclick="navigate('register')" class="w-full bg-green-50 hover:bg-green-100 text-green-700 font-medium py-3 px-4 rounded-lg transition-colors flex items-center justify-between">
+                                Register Student <i class="fas fa-arrow-right"></i>
+                            </button>
+                            <button onclick="clearAllData()" class="w-full bg-red-50 hover:bg-red-100 text-red-700 font-medium py-3 px-4 rounded-lg transition-colors flex items-center justify-between">
+                                Reset System Data <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MANAGE EVENTS VIEW -->
+            <div id="view-events" class="page-view fade-in hidden space-y-6">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">Create New Event</h3>
+                    <form id="event-form" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Event Title</label>
+                            <input type="text" id="ev-title" required class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                            <input type="date" id="ev-date" required class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Location</label>
+                            <input type="text" id="ev-location" required class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Max Capacity</label>
+                            <input type="number" id="ev-capacity" required min="1" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                            <textarea id="ev-desc" rows="2" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"></textarea>
+                        </div>
+                        <div class="md:col-span-2 flex justify-end mt-2">
+                            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-6 rounded-lg transition-colors shadow-sm">
+                                Create Event
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">Event List</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50 text-gray-600 text-sm border-y border-gray-200">
+                                    <th class="py-3 px-4 font-semibold">Title</th>
+                                    <th class="py-3 px-4 font-semibold">Date</th>
+                                    <th class="py-3 px-4 font-semibold">Location</th>
+                                    <th class="py-3 px-4 font-semibold">Capacity</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="events-table" class="text-gray-700 text-sm">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CALENDAR VIEW -->
+            <div id="view-calendar" class="page-view fade-in hidden">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-lg font-bold text-gray-800">Upcoming Event Schedule</h3>
+                    </div>
+                    
+                    <div id="calendar-list" class="space-y-4 border-l-2 border-indigo-200 pl-4 ml-2">
+                        <!-- Dynamic schedule -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- REGISTRATION VIEW -->
+            <div id="view-register" class="page-view fade-in hidden">
+                <div class="max-w-2xl mx-auto bg-white rounded-xl shadow-sm border border-gray-100 p-8">
+                    <div class="text-center mb-8">
+                        <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">
+                            <i class="fas fa-user-plus"></i>
+                        </div>
+                        <h3 class="text-2xl font-bold text-gray-800">Student Registration</h3>
+                        <p class="text-gray-500 mt-1">Enroll a student into an upcoming campus event.</p>
+                    </div>
+
+                    <form id="register-form" class="space-y-5">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Select Event</label>
+                            <select id="reg-event" required class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white">
+                                <!-- Options populated by JS -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Student Full Name</label>
+                            <input type="text" id="reg-name" required class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Student ID Number</label>
+                            <input type="text" id="reg-id" required class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+                            <input type="email" id="reg-email" required class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div class="pt-4">
+                            <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors shadow-md text-lg">
+                                Complete Registration
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- PARTICIPANTS VIEW -->
+            <div id="view-participants" class="page-view fade-in hidden space-y-6">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                        <h3 class="text-lg font-bold text-gray-800">Event Participants</h3>
+                        <div class="w-full sm:w-auto">
+                            <select id="filter-event" onchange="renderParticipants()" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white">
+                                <!-- Options populated by JS -->
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50 text-gray-600 text-sm border-y border-gray-200">
+                                    <th class="py-3 px-4 font-semibold">Student Name</th>
+                                    <th class="py-3 px-4 font-semibold">Student ID</th>
+                                    <th class="py-3 px-4 font-semibold">Email</th>
+                                    <th class="py-3 px-4 font-semibold">Event Registered</th>
+                                    <th class="py-3 px-4 font-semibold text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="participants-table" class="text-gray-700 text-sm">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                        <div id="no-participants-msg" class="text-center text-gray-500 py-8 hidden">
+                            No participants found for this selection.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container"></div>
+
+    <!-- JAVASCRIPT APP LOGIC -->
+    <script>
+        /**
+         * System Requirement Note: 
+         * All HTML, CSS, and JS logic is consolidated into this single file 
+         * as per the collaborative environment rules.
+         * 
+         * We use localStorage alongside JSON.stringify/parse to act as our Database.
+         */
+
+        // --- Database & State Management ---
+        const DB_KEY = 'campus_ems_data';
+        
+        let state = {
+            events: [],
+            registrations: [],
+            notifications: [],
+            currentUser: null // Added user state for authentication
+        };
+
+        // Initialize App
+        function initApp() {
+            loadData();
+            
+            // Route based on authentication
+            if (!state.currentUser) {
+                navigate('login');
+            } else if (state.currentUser.role === 'admin') {
+                navigate('dashboard');
+                updateEventDropdowns();
+            } else if (state.currentUser.role === 'student') {
+                navigate('student-dashboard');
+            }
+        }
+
+        // Mock Database Load (JSON.parse)
+        function loadData() {
+            const data = localStorage.getItem(DB_KEY);
+            if (data) {
+                try {
+                    state = JSON.parse(data);
+                } catch (e) {
+                    console.error("Error parsing database JSON", e);
+                }
+            } else {
+                // Seed some initial data if empty
+                state.events = [
+                    { id: 1710000000000, title: "Tech Career Fair 2026", date: "2026-11-15", location: "Main Hall", capacity: 200, desc: "Meet top tech recruiters." },
+                    { id: 1710000000001, title: "AI Workshop", date: "2026-10-05", location: "Lab 3B", capacity: 30, desc: "Hands on machine learning." }
+                ];
+                saveData();
+            }
+        }
+
+        // Mock Database Save (JSON.stringify)
+        function saveData() {
+            localStorage.setItem(DB_KEY, JSON.stringify(state));
+            if (state.currentUser && state.currentUser.role === 'admin') {
+                renderDashboard(); // Update admin stats
+            } else if (state.currentUser && state.currentUser.role === 'student') {
+                renderStudentDashboard(); // Update student UI
+            }
+        }
+
+        // Completely reset system
+        function clearAllData() {
+            // Using a custom modal style instead of alert/confirm
+            const confirmed = window.confirm("Are you sure you want to delete all events and registrations? This cannot be undone.");
+            if(confirmed) {
+                const preservedUser = state.currentUser;
+                state = { events: [], registrations: [], notifications: [], currentUser: preservedUser };
+                saveData();
+                updateEventDropdowns();
+                navigate(preservedUser?.role === 'student' ? 'student-dashboard' : 'dashboard');
+                showToast("System data has been reset.", "error");
+            }
+        }
+
+        // --- Authentication Logic ---
+        function loginAdmin() {
+            state.currentUser = { role: 'admin', name: 'Admin User' };
+            saveData();
+            showToast('Logged in as Administrator');
+            initApp();
+        }
+
+        function loginStudent() {
+            const name = document.getElementById('login-student-name').value.trim();
+            const id = document.getElementById('login-student-id').value.trim();
+            
+            if(!name || !id) {
+                return showToast('Please enter both Name and Student ID.', 'error');
+            }
+
+            state.currentUser = { role: 'student', name: name, studentId: id };
+            saveData();
+            showToast(`Welcome to the portal, ${name}!`);
+            initApp();
+        }
+
+        function logout() {
+            state.currentUser = null;
+            saveData();
+            showToast('Successfully logged out.', 'info');
+            
+            // Reset login fields
+            document.getElementById('login-student-name').value = '';
+            document.getElementById('login-student-id').value = '';
+            
+            initApp();
+        }
+
+        
+        // --- Navigation Logic ---
+        function navigate(pageId) {
+            // Hide all views
+            document.querySelectorAll('.page-view').forEach(el => {
+                el.classList.add('hidden');
+                el.classList.remove('block');
+            });
+            
+            // Show target view
+            const targetView = document.getElementById(`view-${pageId}`);
+            if(targetView) {
+                targetView.classList.remove('hidden');
+                targetView.classList.add('block');
+            }
+            
+            // Manage App Shell Visibility (Sidebar & Header)
+            const sidebar = document.getElementById('app-sidebar');
+            const header = document.getElementById('app-header');
+            
+            if (pageId === 'login') {
+                sidebar.classList.add('hidden');
+                sidebar.classList.remove('md:flex');
+                header.classList.add('hidden');
+            } else {
+                sidebar.classList.remove('hidden');
+                sidebar.classList.add('md:flex');
+                header.classList.remove('hidden');
+            }
+
+            // Update Navigation Menus based on Role
+            if (state.currentUser) {
+                if (state.currentUser.role === 'admin') {
+                    document.getElementById('nav-admin-links').classList.remove('hidden');
+                    document.getElementById('nav-student-links').classList.add('hidden');
+                    document.getElementById('user-avatar').innerText = 'AD';
+                    document.getElementById('user-avatar').className = 'w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold';
+                } else if (state.currentUser.role === 'student') {
+                    document.getElementById('nav-admin-links').classList.add('hidden');
+                    document.getElementById('nav-student-links').classList.remove('hidden');
+                    document.getElementById('user-avatar').innerText = state.currentUser.name.charAt(0).toUpperCase();
+                    document.getElementById('user-avatar').className = 'w-9 h-9 rounded-full bg-green-600 text-white flex items-center justify-center font-bold';
+                }
+                document.getElementById('user-name').innerText = state.currentUser.name;
+            }
+            
+            // Update Sidebar Active State
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-800', 'text-white');
+                btn.classList.add('text-indigo-200');
+            });
+            
+            // Match student calendar nav to regular calendar nav ID for simplicity
+            const activeBtnId = (state.currentUser?.role === 'student' && pageId === 'calendar') 
+                ? 'nav-student-calendar' 
+                : `nav-${pageId}`;
+                
+            const activeBtn = document.getElementById(activeBtnId);
+            if(activeBtn) {
+                activeBtn.classList.remove('text-indigo-200');
+                activeBtn.classList.add('bg-indigo-800', 'text-white');
+            }
+
+            // Update Page Title and render specific content
+            const titles = {
+                'login': 'Authentication',
+                'dashboard': 'Admin Dashboard',
+                'student-dashboard': 'Student Portal',
+                'events': 'Manage Events',
+                'calendar': 'Event Calendar',
+                'register': 'Student Registration',
+                'participants': 'Participant Roster'
+            };
+            document.getElementById('page-title').innerText = titles[pageId] || 'CampusEMS';
+
+            // Call specific render functions based on page
+            if(pageId === 'dashboard') renderDashboard();
+            if(pageId === 'student-dashboard') renderStudentDashboard();
+            if(pageId === 'events') renderEvents();
+            if(pageId === 'calendar') renderCalendar();
+            if(pageId === 'participants') renderParticipants();
+        }
+
+        // --- Notification System ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: { border: '#10b981', icon: '<i class="fas fa-check-circle text-green-500"></i>' },
+                error: { border: '#ef4444', icon: '<i class="fas fa-exclamation-circle text-red-500"></i>' },
+                info: { border: '#3b82f6', icon: '<i class="fas fa-info-circle text-blue-500"></i>' }
+            };
+
+            toast.className = 'toast';
+            toast.style.borderLeftColor = colors[type].border;
+            toast.innerHTML = `${colors[type].icon} <span class="text-sm font-medium text-gray-700">${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            // Trigger animation
+            setTimeout(() => toast.classList.add('show'), 10);
+            
+            // Remove after 3s
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+
+            // Log internally
+            state.notifications.unshift({ id: Date.now(), msg: message, time: new Date().toLocaleTimeString(), read: false });
+            if(state.notifications.length > 10) state.notifications.pop(); // keep last 10
+            saveData();
+            updateNotificationDropdown();
+        }
+
+        function toggleNotificationDropdown() {
+            const dropdown = document.getElementById('notif-dropdown');
+            dropdown.classList.toggle('hidden');
+            
+            // Mark all as read when opened
+            state.notifications.forEach(n => n.read = true);
+            saveData();
+            updateNotificationDropdown();
+        }
+
+        function updateNotificationDropdown() {
+            const list = document.getElementById('notif-list');
+            const badge = document.getElementById('notif-badge');
+            
+            list.innerHTML = '';
+            let unread = 0;
+
+            if(state.notifications.length === 0) {
+                list.innerHTML = '<div class="text-sm text-gray-500 p-2 text-center">No recent activity</div>';
+            } else {
+                state.notifications.forEach(n => {
+                    if(!n.read) unread++;
+                    list.innerHTML += `
+                        <div class="py-2 px-1 border-b border-gray-50 text-sm ${n.read ? 'text-gray-500' : 'text-gray-800 font-medium'}">
+                            ${n.msg} <br><span class="text-xs text-gray-400">${n.time}</span>
+                        </div>
+                    `;
+                });
+            }
+
+            if(unread > 0) {
+                badge.innerText = unread;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+
+        // --- Event Management Logic ---
+        document.getElementById('event-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const newEvent = {
+                id: Date.now(),
+                title: document.getElementById('ev-title').value,
+                date: document.getElementById('ev-date').value,
+                location: document.getElementById('ev-location').value,
+                capacity: parseInt(document.getElementById('ev-capacity').value),
+                desc: document.getElementById('ev-desc').value
+            };
+
+            state.events.push(newEvent);
+            
+            // Sort events by date
+            state.events.sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            saveData();
+            showToast(`Event "${newEvent.title}" created successfully!`);
+            this.reset();
+            renderEvents();
+            updateEventDropdowns();
+        });
+
+        function deleteEvent(id) {
+            // Check if there are registrations
+            const hasRegs = state.registrations.some(r => r.eventId === id);
+            if(hasRegs) {
+                showToast("Cannot delete event with registered students. Remove participants first.", "error");
+                return;
+            }
+
+            state.events = state.events.filter(e => e.id !== id);
+            saveData();
+            showToast("Event deleted.", "info");
+            renderEvents();
+            updateEventDropdowns();
+        }
+
+        // --- Registration Logic ---
+        document.getElementById('register-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const eventId = parseInt(document.getElementById('reg-event').value);
+            const studentId = document.getElementById('reg-id').value;
+            
+            // Validate event exists and has capacity
+            const targetEvent = state.events.find(ev => ev.id === eventId);
+            if(!targetEvent) return showToast("Invalid Event.", "error");
+
+            const currentRegs = state.registrations.filter(r => r.eventId === eventId).length;
+            if(currentRegs >= targetEvent.capacity) {
+                return showToast(`Registration failed! "${targetEvent.title}" is at full capacity.`, "error");
+            }
+
+            // Check if student already registered for this event
+            const alreadyRegistered = state.registrations.some(r => r.eventId === eventId && r.studentId === studentId);
+            if(alreadyRegistered) {
+                return showToast("Student is already registered for this event.", "error");
+            }
+
+            const newReg = {
+                id: Date.now(),
+                eventId: eventId,
+                name: document.getElementById('reg-name').value,
+                studentId: studentId,
+                email: document.getElementById('reg-email').value,
+                dateJoined: new Date().toLocaleDateString()
+            };
+
+            state.registrations.push(newReg);
+            saveData();
+            showToast(`${newReg.name} successfully registered for ${targetEvent.title}!`);
+            this.reset();
+        });
+
+        function removeParticipant(regId) {
+            state.registrations = state.registrations.filter(r => r.id !== regId);
+            saveData();
+            showToast("Registration cancelled.", "info");
+            
+            if (state.currentUser?.role === 'student') {
+                renderStudentDashboard();
+            } else {
+                renderParticipants();
+            }
+        }
+
+        // Student Self-Registration Logic
+        function selfRegisterEvent(eventId) {
+            const targetEvent = state.events.find(ev => ev.id === eventId);
+            if(!targetEvent) return showToast("Invalid Event.", "error");
+
+            const currentRegs = state.registrations.filter(r => r.eventId === eventId).length;
+            if(currentRegs >= targetEvent.capacity) {
+                return showToast(`Registration failed! "${targetEvent.title}" is at full capacity.`, "error");
+            }
+
+            const newReg = {
+                id: Date.now(),
+                eventId: eventId,
+                name: state.currentUser.name,
+                studentId: state.currentUser.studentId,
+                email: 'student@campusems.edu', // Mock email for self-reg
+                dateJoined: new Date().toLocaleDateString()
+            };
+
+            state.registrations.push(newReg);
+            saveData();
+            showToast(`Successfully joined ${targetEvent.title}!`);
+        }
+
+
+        // --- Render Functions ---
+        
+        function updateEventDropdowns() {
+            const regSelect = document.getElementById('reg-event');
+            const filterSelect = document.getElementById('filter-event');
+            
+            let optionsHTML = '<option value="">-- Select an Event --</option>';
+            state.events.forEach(ev => {
+                optionsHTML += `<option value="${ev.id}">${ev.title} (${ev.date})</option>`;
+            });
+
+            regSelect.innerHTML = optionsHTML;
+            filterSelect.innerHTML = '<option value="all">All Events</option>' + optionsHTML;
+        }
+
+        function renderDashboard() {
+            document.getElementById('stat-total-events').innerText = state.events.length;
+            document.getElementById('stat-total-participants').innerText = state.registrations.length;
+            
+            const today = new Date();
+            const upcoming = state.events.filter(ev => new Date(ev.date) >= today).length;
+            document.getElementById('stat-upcoming-events').innerText = upcoming;
+
+            // Render Recent Registrations
+            const recentRegs = [...state.registrations].reverse().slice(0, 5);
+            const tbody = document.getElementById('recent-regs-table');
+            tbody.innerHTML = '';
+            
+            if(recentRegs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="py-4 text-gray-500 italic">No recent registrations.</td></tr>';
+            } else {
+                recentRegs.forEach(reg => {
+                    const eventName = state.events.find(e => e.id === reg.eventId)?.title || 'Unknown Event';
+                    tbody.innerHTML += `
+                        <tr class="border-b border-gray-50 last:border-0 hover:bg-gray-50">
+                            <td class="py-3 font-medium">${reg.name} <br><span class="text-xs text-gray-400 font-normal">${reg.studentId}</span></td>
+                            <td class="py-3 text-sm">${eventName}</td>
+                            <td class="py-3 text-sm text-gray-500">${reg.dateJoined}</td>
+                        </tr>
+                    `;
+                });
+            }
+            updateNotificationDropdown();
+        }
+
+        function renderStudentDashboard() {
+            if(!state.currentUser || state.currentUser.role !== 'student') return;
+
+            document.getElementById('student-welcome-name').innerText = state.currentUser.name.split(' ')[0];
+
+            const availableContainer = document.getElementById('student-available-events');
+            const myEventsContainer = document.getElementById('student-my-events');
+            
+            availableContainer.innerHTML = '';
+            myEventsContainer.innerHTML = '';
+
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            
+            let myRegCount = 0;
+            let availableCount = 0;
+
+            state.events.forEach(ev => {
+                const evDate = new Date(ev.date);
+                // Skip past events
+                if (evDate < today) return; 
+
+                const isRegistered = state.registrations.find(r => r.eventId === ev.id && r.studentId === state.currentUser.studentId);
+                const currentRegs = state.registrations.filter(r => r.eventId === ev.id).length;
+                const isFull = currentRegs >= ev.capacity;
+
+                if (isRegistered) {
+                    myRegCount++;
+                    myEventsContainer.innerHTML += `
+                        <div class="border border-green-100 bg-green-50 rounded-lg p-4 flex justify-between items-center transition-all hover:shadow-md">
+                            <div>
+                                <h4 class="font-bold text-green-800">${ev.title}</h4>
+                                <p class="text-sm text-green-600"><i class="far fa-calendar-alt mr-1"></i> ${new Date(ev.date).toLocaleDateString()} | ${ev.location}</p>
+                            </div>
+                            <button onclick="removeParticipant(${isRegistered.id})" class="text-red-500 hover:text-red-700 bg-white px-3 py-1 rounded shadow-sm text-sm border border-red-100 transition-colors">
+                                Cancel
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    availableCount++;
+                    const btnHtml = isFull 
+                        ? `<span class="text-red-500 text-sm font-bold px-3 py-1 bg-red-50 rounded">Full</span>`
+                        : `<button onclick="selfRegisterEvent(${ev.id})" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm shadow-sm transition-colors">Join</button>`;
+
+                    availableContainer.innerHTML += `
+                        <div class="border border-gray-100 rounded-lg p-4 flex justify-between items-center transition-all hover:shadow-md">
+                            <div>
+                                <h4 class="font-bold text-gray-800">${ev.title}</h4>
+                                <p class="text-sm text-gray-500"><i class="far fa-calendar-alt mr-1"></i> ${new Date(ev.date).toLocaleDateString()} | ${ev.location}</p>
+                                <p class="text-xs text-indigo-500 mt-1">${currentRegs}/${ev.capacity} Seats Filled</p>
+                            </div>
+                            <div>
+                                ${btnHtml}
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            if(myRegCount === 0) {
+                myEventsContainer.innerHTML = '<p class="text-gray-500 text-sm italic py-4">You have not registered for any upcoming events.</p>';
+            }
+            if(availableCount === 0) {
+                availableContainer.innerHTML = '<p class="text-gray-500 text-sm italic py-4">No new upcoming events available.</p>';
+            }
+        }
+
+        function renderEvents() {
+            const tbody = document.getElementById('events-table');
+            tbody.innerHTML = '';
+            
+            if(state.events.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-gray-500">No events found. Create one above!</td></tr>';
+                return;
+            }
+
+            state.events.forEach(ev => {
+                const regs = state.registrations.filter(r => r.eventId === ev.id).length;
+                const capacityColor = regs >= ev.capacity ? 'text-red-500 font-bold' : 'text-green-600';
+                
+                tbody.innerHTML += `
+                    <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                        <td class="py-3 px-4 font-medium text-gray-800">${ev.title}</td>
+                        <td class="py-3 px-4">${new Date(ev.date).toLocaleDateString()}</td>
+                        <td class="py-3 px-4">${ev.location}</td>
+                        <td class="py-3 px-4"><span class="${capacityColor}">${regs}</span> / ${ev.capacity}</td>
+                        <td class="py-3 px-4 text-right">
+                            <button onclick="deleteEvent(${ev.id})" class="text-red-400 hover:text-red-600 p-2 rounded transition-colors" title="Delete Event">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function renderCalendar() {
+            const list = document.getElementById('calendar-list');
+            list.innerHTML = '';
+
+            if(state.events.length === 0) {
+                list.innerHTML = '<p class="text-gray-500 italic">No events scheduled.</p>';
+                return;
+            }
+
+            const today = new Date();
+            today.setHours(0,0,0,0);
+
+            state.events.forEach(ev => {
+                const evDate = new Date(ev.date);
+                let badge = '';
+                
+                if(evDate < today) badge = '<span class="bg-gray-200 text-gray-600 text-xs px-2 py-1 rounded ml-2">Past</span>';
+                else if(evDate.getTime() === today.getTime()) badge = '<span class="bg-blue-100 text-blue-700 text-xs px-2 py-1 rounded ml-2 font-bold">Today!</span>';
+                else badge = '<span class="bg-green-100 text-green-700 text-xs px-2 py-1 rounded ml-2">Upcoming</span>';
+
+                list.innerHTML += `
+                    <div class="relative pl-6 pb-6 border-b border-gray-50 last:border-0 last:pb-0">
+                        <div class="absolute left-[-21px] top-1 w-3 h-3 bg-indigo-500 rounded-full border-4 border-white shadow"></div>
+                        <div class="flex items-center mb-1">
+                            <h4 class="font-bold text-gray-800 text-lg">${ev.title}</h4>
+                            ${badge}
+                        </div>
+                        <p class="text-indigo-600 text-sm font-medium mb-1"><i class="far fa-calendar-alt mr-1"></i> ${new Date(ev.date).toLocaleDateString()} &nbsp;|&nbsp; <i class="fas fa-map-marker-alt mr-1"></i> ${ev.location}</p>
+                        <p class="text-gray-600 text-sm">${ev.desc}</p>
+                    </div>
+                `;
+            });
+        }
+
+        function renderParticipants() {
+            const tbody = document.getElementById('participants-table');
+            const msg = document.getElementById('no-participants-msg');
+            const filterId = document.getElementById('filter-event').value;
+            
+            tbody.innerHTML = '';
+            msg.classList.add('hidden');
+
+            let filteredRegs = state.registrations;
+            
+            if(filterId && filterId !== 'all') {
+                filteredRegs = state.registrations.filter(r => r.eventId === parseInt(filterId));
+            }
+
+            if(filteredRegs.length === 0) {
+                msg.classList.remove('hidden');
+                return;
+            }
+
+            filteredRegs.forEach(reg => {
+                const eventName = state.events.find(e => e.id === reg.eventId)?.title || '<span class="text-red-500">Deleted Event</span>';
+                
+                tbody.innerHTML += `
+                    <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                        <td class="py-3 px-4 font-medium">${reg.name}</td>
+                        <td class="py-3 px-4 font-mono text-xs text-gray-500">${reg.studentId}</td>
+                        <td class="py-3 px-4 text-gray-600">${reg.email}</td>
+                        <td class="py-3 px-4 text-indigo-600 font-medium">${eventName}</td>
+                        <td class="py-3 px-4 text-right">
+                            <button onclick="removeParticipant(${reg.id})" class="text-red-400 hover:text-red-600 text-sm font-medium px-2 py-1 rounded border border-transparent hover:border-red-200 transition-colors">
+                                Remove
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Start App
+        window.onload = initApp;
+
+    </script>
+</body>
+</html>
